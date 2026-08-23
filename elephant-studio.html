@@ -430,14 +430,17 @@ function renderCategoryList(){
         <button data-act="down">↓</button>
         <button data-act="del">✕</button>
       </span>`;
-    row.querySelector('.cname').addEventListener('click', ()=>{ state.activeCategoryId = cat.id; refreshStudio(); });
+    row.addEventListener('click', ()=>{ state.activeCategoryId = cat.id; refreshStudio(); });
     row.querySelector('[data-act=up]').addEventListener('click', e=>{ e.stopPropagation(); moveCategory(idx,-1); });
     row.querySelector('[data-act=down]').addEventListener('click', e=>{ e.stopPropagation(); moveCategory(idx,1); });
     row.querySelector('[data-act=del]').addEventListener('click', e=>{
       e.stopPropagation();
       if(confirm(`Delete category "${cat.name}" and all its traits?`)){
+        const removedIds = new Set(traitsInCategory(cat.id).map(t=>t.id));
         state.traits = state.traits.filter(t=>t.categoryId!==cat.id);
         state.categories.splice(idx,1);
+        state.rules = state.rules.filter(r=>!removedIds.has(r.a) && !removedIds.has(r.b));
+        delete state.selection[cat.id];
         if(state.activeCategoryId===cat.id) state.activeCategoryId = state.categories[0]?.id || null;
         refreshStudio();
       }
@@ -526,6 +529,7 @@ function renderTraitTable(){
     });
     line.querySelector('[data-act=del]').addEventListener('click', ()=>{
       state.traits = state.traits.filter(x=>x.id!==t.id);
+      state.rules = state.rules.filter(r=>r.a!==t.id && r.b!==t.id);
       if(state.selection[cat.id]===t.id) delete state.selection[cat.id];
       refreshStudio();
     });
@@ -615,7 +619,7 @@ function refreshStudio(){
 }
 document.getElementById('canvasSize').addEventListener('change', e=>{
   state.canvasSize = Math.max(64, parseInt(e.target.value)||1024);
-  renderPreview(); renderDimWarnings();
+  renderPreview(); renderDimWarnings(); renderTraitTable();
 });
 
 /* ============================================================
@@ -912,38 +916,49 @@ document.getElementById('btnExportZip').addEventListener('click', async ()=>{
   btn.disabled = true;
   const bar = document.getElementById('exportBar');
   const note = document.getElementById('exportNote');
-  const zip = new JSZip();
-  const imagesFolder = zip.folder('images');
-  const metaFolder = zip.folder('metadata');
-  const total = state.generated.length;
-  const pad = String(total).length < 4 ? 4 : String(total).length;
 
-  for(let i=0; i<total; i++){
-    const nft = state.generated[i];
-    const canvas = renderFullCanvas(nft.traitsMap, state.canvasSize);
-    const blob = await new Promise(res=>canvas.toBlob(res, 'image/png'));
-    const num = String(nft.id).padStart(pad,'0');
-    imagesFolder.file(`${num}.png`, blob);
-    metaFolder.file(`${num}.json`, JSON.stringify(buildMetadata(nft, num), null, 2));
-    if(i % 20 === 0){
-      bar.style.width = (i/total*90)+'%';
-      note.textContent = `Rendering ${i+1} / ${total}…`;
-      await sleep(0);
-    }
+  if(typeof JSZip === 'undefined'){
+    note.textContent = 'Export failed: the ZIP library (JSZip) could not load from the CDN. Check your internet connection and reload the page, then try again.';
+    btn.disabled = false;
+    return;
   }
-  zip.file('collection.json', JSON.stringify(buildCollectionMetadata(), null, 2));
-  note.textContent = 'Compressing…';
-  const content = await zip.generateAsync({type:'blob'}, meta=>{
-    bar.style.width = (90 + meta.percent*0.1)+'%';
-  });
-  bar.style.width = '100%';
-  note.textContent = 'Done — download starting.';
-  const url = URL.createObjectURL(content);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${document.getElementById('projectName').value || 'elephant-collection'}.zip`;
-  a.click();
-  URL.revokeObjectURL(url);
+
+  try{
+    const zip = new JSZip();
+    const imagesFolder = zip.folder('images');
+    const metaFolder = zip.folder('metadata');
+    const total = state.generated.length;
+    const pad = String(total).length < 4 ? 4 : String(total).length;
+
+    for(let i=0; i<total; i++){
+      const nft = state.generated[i];
+      const canvas = renderFullCanvas(nft.traitsMap, state.canvasSize);
+      const blob = await new Promise(res=>canvas.toBlob(res, 'image/png'));
+      const num = String(nft.id).padStart(pad,'0');
+      imagesFolder.file(`${num}.png`, blob);
+      metaFolder.file(`${num}.json`, JSON.stringify(buildMetadata(nft, num), null, 2));
+      if(i % 20 === 0){
+        bar.style.width = (i/total*90)+'%';
+        note.textContent = `Rendering ${i+1} / ${total}…`;
+        await sleep(0);
+      }
+    }
+    zip.file('collection.json', JSON.stringify(buildCollectionMetadata(), null, 2));
+    note.textContent = 'Compressing…';
+    const content = await zip.generateAsync({type:'blob'}, meta=>{
+      bar.style.width = (90 + meta.percent*0.1)+'%';
+    });
+    bar.style.width = '100%';
+    note.textContent = 'Done — download starting.';
+    const url = URL.createObjectURL(content);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${document.getElementById('projectName').value || 'elephant-collection'}.zip`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }catch(err){
+    note.textContent = 'Export failed: ' + err.message;
+  }
   btn.disabled = false;
 });
 
