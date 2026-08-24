@@ -1,0 +1,1151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>ELEPHANT STUDIO — NFT Collection Generator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  :root{
+    --bg: #131311;
+    --panel: #1b1a17;
+    --panel-2: #201f1b;
+    --line: #302e28;
+    --ivory: #e9e3d3;
+    --ivory-dim: #c9c4b3;
+    --muted: #8a8778;
+    --accent: #cf9f52;
+    --accent-dim: #7a6438;
+    --danger: #b85c4a;
+    --good: #6f9a6a;
+    --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0; background:var(--bg); color:var(--ivory);
+    font-family:var(--sans); font-size:13px; -webkit-font-smoothing:antialiased;
+  }
+  header{
+    display:flex; align-items:center; gap:16px;
+    padding:10px 16px; border-bottom:1px solid var(--line); background:var(--panel);
+  }
+  .brand{ display:flex; align-items:center; gap:10px; }
+  .brand .mark{
+    width:22px; height:22px; border:1.5px solid var(--accent); border-radius:2px;
+    display:flex; align-items:center; justify-content:center; color:var(--accent); font-family:var(--mono); font-size:11px;
+  }
+  .brand b{ letter-spacing:.14em; font-size:12px; font-weight:600; }
+  .brand span{ color:var(--muted); font-size:11px; letter-spacing:.05em;}
+  header input#projectName{
+    background:transparent; border:1px solid var(--line); color:var(--ivory-dim);
+    padding:5px 8px; font-size:12px; border-radius:2px; width:220px;
+  }
+  .spacer{flex:1;}
+  .tabs{ display:flex; gap:2px; }
+  .tab{
+    padding:8px 14px; cursor:pointer; color:var(--muted); font-size:12px;
+    letter-spacing:.06em; border-bottom:2px solid transparent; user-select:none;
+  }
+  .tab.active{ color:var(--ivory); border-bottom-color:var(--accent); }
+  button{
+    font-family:var(--sans); background:var(--panel-2); color:var(--ivory);
+    border:1px solid var(--line); padding:6px 12px; border-radius:2px; cursor:pointer; font-size:12px;
+  }
+  button:hover{ border-color:var(--accent-dim); }
+  button.primary{ background:var(--accent); color:#1a1509; border-color:var(--accent); font-weight:600; }
+  button.primary:hover{ filter:brightness(1.08); }
+  button.danger{ border-color:var(--danger); color:var(--danger); }
+  button:disabled{ opacity:.4; cursor:not-allowed; }
+  input[type=text], input[type=number]{
+    background:var(--bg); border:1px solid var(--line); color:var(--ivory);
+    padding:5px 7px; border-radius:2px; font-size:12px;
+  }
+  label{ font-size:11px; color:var(--muted); letter-spacing:.04em; }
+  .view{ display:none; padding:16px; }
+  .view.active{ display:block; }
+
+  /* STUDIO */
+  .studio-grid{ display:grid; grid-template-columns:230px 1fr 260px; gap:0; border:1px solid var(--line); min-height:70vh;}
+  .col{ padding:12px; border-right:1px solid var(--line); overflow:auto; }
+  .col:last-child{ border-right:none; }
+  .col-title{ font-size:10px; letter-spacing:.14em; color:var(--muted); margin:0 0 10px; }
+  .cat-row{ display:flex; align-items:center; justify-content:space-between; padding:7px 8px; border:1px solid var(--line); border-radius:2px; margin-bottom:4px; cursor:pointer; background:var(--panel);}
+  .cat-row.active{ border-color:var(--accent); }
+  .cat-row .cname{ font-size:12px; }
+  .cat-row .cactions{ display:flex; gap:3px; }
+  .cat-row .cactions button{ padding:1px 5px; font-size:10px; }
+  .center-canvas-wrap{ display:flex; flex-direction:column; align-items:center; gap:14px; }
+  canvas#preview{ background:
+      repeating-conic-gradient(#232119 0% 25%, #1c1a15 0% 50%) 50% / 20px 20px;
+    border:1px solid var(--line); width:440px; height:440px; }
+  .trait-swatches{ display:flex; flex-wrap:wrap; gap:6px; justify-content:center; max-width:460px;}
+  .swatch{
+    width:56px; height:56px; border:1px solid var(--line); border-radius:2px; cursor:pointer;
+    background:#1c1a15; display:flex; align-items:center; justify-content:center; position:relative;
+  }
+  .swatch img{ max-width:100%; max-height:100%; }
+  .swatch.selected{ border-color:var(--accent); box-shadow:0 0 0 1px var(--accent) inset; }
+  .swatch .wlabel{ position:absolute; bottom:-16px; font-size:9px; color:var(--muted); white-space:nowrap; left:50%; transform:translateX(-50%);}
+  .attr-row{ display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--line); font-size:11px;}
+  .attr-row .k{ color:var(--muted); }
+  .upload-drop{
+    border:1px dashed var(--line); border-radius:2px; padding:10px; text-align:center; font-size:11px;
+    color:var(--muted); cursor:pointer; margin-bottom:10px;
+  }
+  .upload-drop:hover{ border-color:var(--accent-dim); }
+  .trait-line{ display:flex; align-items:center; gap:6px; padding:5px 4px; border-bottom:1px solid var(--line); font-size:11px;}
+  .trait-line img{ width:26px; height:26px; object-fit:contain; background:#1c1a15;}
+  .trait-line input[type=number]{ width:50px; }
+  .trait-line .tname{ flex:1; }
+  .warn{ color:var(--danger); font-size:10px; }
+  .cat-settings{ border:1px solid var(--line); border-radius:2px; padding:8px; background:var(--panel); margin-top:4px; }
+  .cat-settings .cs-row{ display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:7px; }
+  .cat-settings .cs-row:last-child{ margin-bottom:0; }
+  .cat-settings label{ display:flex; align-items:center; gap:6px; }
+  .cat-settings select{ background:var(--bg); border:1px solid var(--line); color:var(--ivory); padding:4px 5px; border-radius:2px; font-size:11px; flex:1; margin-left:8px;}
+  .cat-settings input[type=range]{ flex:1; margin:0 8px; }
+  .cat-settings .csval{ font-family:var(--mono); font-size:10px; color:var(--muted); width:32px; text-align:right;}
+  .trait-line button[data-act=dl]{ padding:1px 5px; font-size:10px; }
+
+  /* GENERATE */
+  .gen-panel{ display:grid; grid-template-columns:320px 1fr; gap:16px; }
+  .card{ border:1px solid var(--line); background:var(--panel); border-radius:2px; padding:14px; margin-bottom:14px;}
+  .card h3{ margin:0 0 10px; font-size:11px; letter-spacing:.12em; color:var(--muted); font-weight:600;}
+  .field{ margin-bottom:10px; }
+  .field label{ display:block; margin-bottom:4px; }
+  .field input{ width:100%; }
+  .progress-outer{ height:8px; background:var(--bg); border:1px solid var(--line); border-radius:2px; overflow:hidden;}
+  .progress-inner{ height:100%; background:var(--accent); width:0%; transition:width .15s; }
+  .readout{ font-family:var(--mono); font-size:12px; color:var(--ivory); }
+  .readout .lab{ font-family:var(--sans); font-size:10px; color:var(--muted); letter-spacing:.08em; display:block; margin-bottom:2px;}
+  .stat-grid{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+  table.rarity{ width:100%; border-collapse:collapse; font-size:11px; }
+  table.rarity th{ text-align:left; color:var(--muted); font-weight:500; padding:5px 6px; border-bottom:1px solid var(--line); font-size:10px; letter-spacing:.05em;}
+  table.rarity td{ padding:5px 6px; border-bottom:1px solid var(--line); font-family:var(--mono); }
+  .barbg{ background:var(--bg); height:5px; border-radius:2px; overflow:hidden; width:100px;}
+  .barfg{ background:var(--accent-dim); height:100%; }
+
+  /* GALLERY */
+  .gallery-toolbar{ display:flex; gap:10px; align-items:center; margin-bottom:12px; }
+  .gallery-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; }
+  .gcard{ border:1px solid var(--line); background:var(--panel); border-radius:2px; overflow:hidden; }
+  .gcard img{ width:100%; display:block; background:#1c1a15; }
+  .gcard .ginfo{ padding:6px 8px; font-size:10px; }
+  .gcard .gid{ font-family:var(--mono); color:var(--accent); }
+  .gcard .grank{ color:var(--muted); float:right; }
+
+  /* EXPORT */
+  .qa-line{ display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--line); font-size:12px;}
+  .qa-line .ok{ color:var(--good); font-family:var(--mono); }
+  .qa-line .bad{ color:var(--danger); font-family:var(--mono); }
+  small.note{ color:var(--muted); display:block; margin-top:6px; line-height:1.5; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="mark">EL</div>
+    <b>ELEPHANT STUDIO</b>
+    <span>NFT COLLECTION GENERATOR — MVP</span>
+  </div>
+  <input id="projectName" type="text" value="untitled-elephant-collection">
+  <div class="spacer"></div>
+  <div class="tabs">
+    <div class="tab active" data-view="studio">STUDIO</div>
+    <div class="tab" data-view="rules">RULES</div>
+    <div class="tab" data-view="generate">GENERATE</div>
+    <div class="tab" data-view="gallery">GALLERY</div>
+    <div class="tab" data-view="export">EXPORT / QA</div>
+  </div>
+  <div class="spacer"></div>
+  <button id="btnSaveProject">Save Project</button>
+  <button id="btnLoadProjectTrigger">Load Project</button>
+  <input type="file" id="btnLoadProject" accept=".json" style="display:none">
+</header>
+
+<!-- ============ STUDIO ============ -->
+<div class="view active" id="view-studio">
+  <div class="studio-grid">
+    <div class="col">
+      <p class="col-title">CATEGORIES</p>
+      <div id="categoryList"></div>
+      <div style="display:flex; gap:4px; margin-top:8px;">
+        <input type="text" id="newCategoryName" placeholder="New category name" style="flex:1;">
+        <button id="btnAddCategory">+</button>
+      </div>
+      <hr style="border-color:var(--line); margin:14px 0;">
+      <p class="col-title" id="catSettingsTitle">CATEGORY SETTINGS — (select category)</p>
+      <div id="categorySettings"></div>
+      <hr style="border-color:var(--line); margin:14px 0;">
+      <p class="col-title">CANVAS SIZE (PX)</p>
+      <input type="number" id="canvasSize" value="1024" style="width:100%;">
+      <small class="note">All uploaded trait PNGs should match this size exactly. Mismatches are flagged below.</small>
+      <div id="dimWarnings"></div>
+    </div>
+
+    <div class="col" style="border-right:1px solid var(--line);">
+      <p class="col-title">PREVIEW</p>
+      <div class="center-canvas-wrap">
+        <canvas id="preview" width="1024" height="1024"></canvas>
+        <div style="display:flex; gap:8px;">
+          <button class="primary" id="btnRandomize">RANDOMIZE</button>
+          <button id="btnClearSelection">CLEAR</button>
+        </div>
+        <p class="col-title" id="swatchCatLabel">SELECT A CATEGORY →</p>
+        <div class="trait-swatches" id="traitSwatches"></div>
+      </div>
+    </div>
+
+    <div class="col">
+      <p class="col-title">CURRENT NFT ATTRIBUTES</p>
+      <div id="attrList"></div>
+      <hr style="border-color:var(--line); margin:14px 0;">
+      <p class="col-title" id="traitMgrTitle">TRAIT MANAGER — (select category)</p>
+      <div class="upload-drop" id="uploadDrop">Drop / click to upload PNG trait(s)</div>
+      <input type="file" id="traitFileInput" accept="image/png" multiple style="display:none">
+      <div id="traitTable"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ RULES ============ -->
+<div class="view" id="view-rules">
+  <div class="card" style="max-width:640px;">
+    <h3>INCOMPATIBILITY RULES</h3>
+    <small class="note">MVP supports pairwise exclusion: "Trait A cannot coexist with Trait B". The generator and randomizer will never produce a combination that violates a listed rule.</small>
+    <div style="display:flex; gap:8px; margin:12px 0;">
+      <select id="ruleTraitA" style="flex:1;"></select>
+      <span style="align-self:center; color:var(--muted); font-size:11px;">cannot coexist with</span>
+      <select id="ruleTraitB" style="flex:1;"></select>
+      <button id="btnAddRule">+ Add</button>
+    </div>
+    <div id="ruleList"></div>
+  </div>
+</div>
+
+<!-- ============ GENERATE ============ -->
+<div class="view" id="view-generate">
+  <div class="gen-panel">
+    <div>
+      <div class="card">
+        <h3>COLLECTION SETTINGS</h3>
+        <div class="field">
+          <label>SEED (for reproducible generation)</label>
+          <input type="text" id="seedInput" value="ELEPHANT-5000-001">
+        </div>
+        <div class="field">
+          <label>COLLECTION SIZE</label>
+          <select id="sizePreset" style="width:100%; margin-bottom:6px;">
+            <option value="100">100</option>
+            <option value="500">500</option>
+            <option value="1000">1000</option>
+            <option value="5000" selected>5000</option>
+            <option value="10000">10000</option>
+            <option value="custom">Custom…</option>
+          </select>
+          <input type="number" id="sizeCustom" placeholder="Custom collection size" style="display:none;">
+        </div>
+        <div class="field">
+          <label>BATCH SIZE (images generated per cycle before yielding control back to the UI)</label>
+          <input type="number" id="batchSize" value="10" min="1">
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button class="primary" id="btnStartGen">Generate Collection</button>
+          <button id="btnPauseGen" disabled>Pause</button>
+          <button class="danger" id="btnStopGen" disabled>Stop</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>PROGRESS</h3>
+        <div class="readout" style="margin-bottom:6px;">
+          <span class="lab">BATCH</span><span id="batchReadout">0 / 0</span>
+        </div>
+        <div class="readout" style="margin-bottom:8px;">
+          <span class="lab">NFTs</span><span id="countReadout">0 / 0</span>
+        </div>
+        <div class="progress-outer"><div class="progress-inner" id="progressBar"></div></div>
+        <small class="note" id="genStatusNote">Idle.</small>
+      </div>
+
+      <div class="card">
+        <h3>DASHBOARD</h3>
+        <div class="stat-grid">
+          <div><span class="lab readout">SIZE</span><div class="readout" id="dashSize">0</div></div>
+          <div><span class="lab readout">UNIQUE</span><div class="readout" id="dashUnique">0</div></div>
+          <div><span class="lab readout">DUPLICATES REJECTED</span><div class="readout" id="dashDup">0</div></div>
+          <div><span class="lab readout">INVALID REJECTED</span><div class="readout" id="dashInvalid">0</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>TRAIT RARITY — TARGET vs ACTUAL</h3>
+      <div id="rarityTables"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ GALLERY ============ -->
+<div class="view" id="view-gallery">
+  <div class="gallery-toolbar">
+    <label>Sort by</label>
+    <select id="gallerySort">
+      <option value="number">NFT Number</option>
+      <option value="rarityAsc">Rarity Score (rarest first)</option>
+      <option value="rarityDesc">Rarity Score (common first)</option>
+      <option value="rank">Rarity Rank</option>
+    </select>
+    <span style="color:var(--muted);" id="galleryCount"></span>
+  </div>
+  <div class="gallery-grid" id="galleryGrid"></div>
+</div>
+
+<!-- ============ EXPORT ============ -->
+<div class="view" id="view-export">
+  <div class="gen-panel">
+    <div>
+      <div class="card">
+        <h3>METADATA CONFIG</h3>
+        <div class="field"><label>Collection name</label><input type="text" id="metaName" value="Elephant Collection" style="width:100%"></div>
+        <div class="field"><label>Description</label><input type="text" id="metaDesc" value="A 2D collectible elephant NFT." style="width:100%"></div>
+        <div class="field"><label>Image base URI (optional)</label><input type="text" id="metaBaseUri" placeholder="ipfs://.../" style="width:100%"></div>
+        <div class="field"><label>External URL (optional)</label><input type="text" id="metaExternal" style="width:100%"></div>
+        <div class="field"><label>Creator</label><input type="text" id="metaCreator" style="width:100%"></div>
+      </div>
+      <div class="card">
+        <h3>EXPORT</h3>
+        <button class="primary" id="btnExportZip" style="width:100%;">Export PNGs + Metadata (ZIP)</button>
+        <div class="progress-outer" style="margin-top:10px;"><div class="progress-inner" id="exportBar"></div></div>
+        <small class="note" id="exportNote"></small>
+      </div>
+    </div>
+    <div class="card">
+      <h3>COLLECTION QA</h3>
+      <div id="qaReport"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   STATE
+============================================================ */
+const state = {
+  canvasSize: 1024,
+  categories: [
+    {id:'cat_bg', name:'Background', blend:'source-over', opacity:1, bypassDNA:true},
+    {id:'cat_skin', name:'Skin', blend:'source-over', opacity:1, bypassDNA:false},
+    {id:'cat_clothes', name:'Clothes', blend:'source-over', opacity:1, bypassDNA:false},
+    {id:'cat_eyes', name:'Eyes', blend:'source-over', opacity:1, bypassDNA:false},
+    {id:'cat_mouth', name:'Mouth', blend:'source-over', opacity:1, bypassDNA:false},
+    {id:'cat_head', name:'Headwear', blend:'source-over', opacity:1, bypassDNA:false},
+    {id:'cat_acc', name:'Accessories', blend:'source-over', opacity:1, bypassDNA:false},
+  ],
+  traits: [], // {id, categoryId, name, weight, enabled, imgEl, dataURL, width, height}
+  rules: [],  // {a: traitId, b: traitId}
+  selection: {}, // categoryId -> traitId (studio preview)
+  activeCategoryId: null,
+  generated: [], // {id, traitsMap, hash, thumb, rarityScore, rank}
+  usedHashes: new Set(),
+  stats: {duplicatesRejected:0, invalidRejected:0},
+  gen: {running:false, paused:false, stopped:false},
+  rng: Math.random,
+};
+let uidCounter = 1;
+const uid = () => 't' + (uidCounter++);
+const BLEND_MODES = [
+  'source-over','multiply','screen','overlay','darken','lighten',
+  'color-dodge','color-burn','hard-light','soft-light',
+  'difference','exclusion','hue','saturation','color','luminosity',
+];
+
+/* ============================================================
+   SEEDED RNG (reproducible generation)
+============================================================ */
+function xmur3(str){
+  let h = 1779033703 ^ str.length;
+  for (let i = 0; i < str.length; i++) {
+    h = Math.imul(h ^ str.charCodeAt(i), 3432918353);
+    h = (h << 13) | (h >>> 19);
+  }
+  return function(){
+    h = Math.imul(h ^ (h >>> 16), 2246822507);
+    h = Math.imul(h ^ (h >>> 13), 3266489909);
+    h ^= h >>> 16;
+    return h >>> 0;
+  };
+}
+function mulberry32(a){
+  return function(){
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function makeRng(seedStr){ return mulberry32(xmur3(seedStr || 'ELEPHANT-SEED')()); }
+
+/* ============================================================
+   UTIL
+============================================================ */
+const sleep = ms => new Promise(r=>setTimeout(r, ms));
+function traitsInCategory(catId){ return state.traits.filter(t=>t.categoryId===catId); }
+function enabledTraitsInCategory(catId){ return traitsInCategory(catId).filter(t=>t.enabled); }
+function traitById(id){ return state.traits.find(t=>t.id===id); }
+function catById(id){ return state.categories.find(c=>c.id===id); }
+
+function weightedPick(traits, rng){
+  const total = traits.reduce((s,t)=>s+t.weight,0);
+  if(total<=0) return traits[Math.floor(rng()*traits.length)];
+  let r = rng()*total;
+  for(const t of traits){ if(r < t.weight) return t; r -= t.weight; }
+  return traits[traits.length-1];
+}
+function hashCombo(traitsMap){
+  return state.categories.filter(c=>!c.bypassDNA).map(c => c.id+':'+(traitsMap[c.id]||'none')).join('|');
+}
+function violatesRules(traitsMap){
+  const ids = Object.values(traitsMap);
+  for(const rule of state.rules){
+    if(ids.includes(rule.a) && ids.includes(rule.b)) return true;
+  }
+  return false;
+}
+
+/* ============================================================
+   TABS
+============================================================ */
+document.querySelectorAll('.tab').forEach(tab=>{
+  tab.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('view-'+tab.dataset.view).classList.add('active');
+    if(tab.dataset.view==='rules') renderRulesView();
+    if(tab.dataset.view==='generate') renderRarityTables();
+    if(tab.dataset.view==='gallery') renderGallery();
+    if(tab.dataset.view==='export') renderQA();
+  });
+});
+
+/* ============================================================
+   CATEGORY MANAGEMENT
+============================================================ */
+function renderCategoryList(){
+  const el = document.getElementById('categoryList');
+  el.innerHTML = '';
+  state.categories.forEach((cat, idx)=>{
+    const row = document.createElement('div');
+    row.className = 'cat-row' + (state.activeCategoryId===cat.id ? ' active' : '');
+    row.innerHTML = `<span class="cname">${cat.name}</span>
+      <span class="cactions">
+        <button data-act="up">↑</button>
+        <button data-act="down">↓</button>
+        <button data-act="del">✕</button>
+      </span>`;
+    row.addEventListener('click', ()=>{ state.activeCategoryId = cat.id; refreshStudio(); });
+    row.querySelector('[data-act=up]').addEventListener('click', e=>{ e.stopPropagation(); moveCategory(idx,-1); });
+    row.querySelector('[data-act=down]').addEventListener('click', e=>{ e.stopPropagation(); moveCategory(idx,1); });
+    row.querySelector('[data-act=del]').addEventListener('click', e=>{
+      e.stopPropagation();
+      if(confirm(`Delete category "${cat.name}" and all its traits?`)){
+        const removedIds = new Set(traitsInCategory(cat.id).map(t=>t.id));
+        state.traits = state.traits.filter(t=>t.categoryId!==cat.id);
+        state.categories.splice(idx,1);
+        state.rules = state.rules.filter(r=>!removedIds.has(r.a) && !removedIds.has(r.b));
+        delete state.selection[cat.id];
+        if(state.activeCategoryId===cat.id) state.activeCategoryId = state.categories[0]?.id || null;
+        refreshStudio();
+      }
+    });
+    el.appendChild(row);
+  });
+}
+function renderCategorySettings(){
+  const box = document.getElementById('categorySettings');
+  const title = document.getElementById('catSettingsTitle');
+  if(!state.activeCategoryId){ box.innerHTML=''; title.textContent='CATEGORY SETTINGS — (select category)'; return; }
+  const cat = catById(state.activeCategoryId);
+  if(!cat){ box.innerHTML=''; return; }
+  title.textContent = 'CATEGORY SETTINGS — ' + cat.name.toUpperCase();
+  const opacityPct = Math.round((cat.opacity ?? 1)*100);
+  box.innerHTML = `
+    <div class="cat-settings">
+      <div class="cs-row">
+        <label>Blend mode</label>
+        <select id="csBlend">
+          ${BLEND_MODES.map(m=>`<option value="${m}" ${((cat.blend||'source-over')===m)?'selected':''}>${m}</option>`).join('')}
+        </select>
+      </div>
+      <div class="cs-row">
+        <label>Opacity</label>
+        <input type="range" id="csOpacity" min="0" max="100" value="${opacityPct}">
+        <span class="csval" id="csOpacityVal">${opacityPct}%</span>
+      </div>
+      <div class="cs-row">
+        <label title="When on, this layer is excluded from the uniqueness check, so it can repeat freely across NFTs without being blocked as a duplicate combination.">
+          <input type="checkbox" id="csBypass" ${cat.bypassDNA?'checked':''}> Bypass uniqueness (DNA)
+        </label>
+      </div>
+    </div>`;
+  document.getElementById('csBlend').addEventListener('change', e=>{
+    cat.blend = e.target.value; renderPreview();
+  });
+  document.getElementById('csOpacity').addEventListener('input', e=>{
+    cat.opacity = Math.max(0, Math.min(100, parseInt(e.target.value)||0))/100;
+    document.getElementById('csOpacityVal').textContent = Math.round(cat.opacity*100)+'%';
+    renderPreview();
+  });
+  document.getElementById('csBypass').addEventListener('change', e=>{
+    cat.bypassDNA = e.target.checked;
+  });
+}
+function moveCategory(idx, dir){
+  const j = idx+dir;
+  if(j<0 || j>=state.categories.length) return;
+  [state.categories[idx], state.categories[j]] = [state.categories[j], state.categories[idx]];
+  refreshStudio();
+}
+document.getElementById('btnAddCategory').addEventListener('click', ()=>{
+  const input = document.getElementById('newCategoryName');
+  const name = input.value.trim();
+  if(!name) return;
+  const cat = {id:'cat_'+uid(), name, blend:'source-over', opacity:1, bypassDNA:false};
+  state.categories.push(cat);
+  state.activeCategoryId = cat.id;
+  input.value='';
+  refreshStudio();
+});
+
+/* ============================================================
+   TRAIT UPLOAD / MANAGER
+============================================================ */
+document.getElementById('uploadDrop').addEventListener('click', ()=>{
+  if(!state.activeCategoryId){ alert('Select or create a category first.'); return; }
+  document.getElementById('traitFileInput').click();
+});
+document.getElementById('traitFileInput').addEventListener('change', e=>{
+  [...e.target.files].forEach(file=>handleTraitUpload(file, state.activeCategoryId));
+  e.target.value='';
+});
+function handleTraitUpload(file, categoryId){
+  if(file.type !== 'image/png'){ alert(`"${file.name}" is not a PNG file.`); return; }
+  let baseName = file.name.replace(/\.png$/i,'');
+  const dup = state.traits.find(t=>t.categoryId===categoryId && t.name.toLowerCase()===baseName.toLowerCase());
+  if(dup){ alert(`A trait named "${baseName}" already exists in this category.`); return; }
+  const reader = new FileReader();
+  reader.onload = ev=>{
+    const img = new Image();
+    img.onload = ()=>{
+      const trait = {
+        id: uid(), categoryId, name: baseName, weight: 10, enabled: true,
+        imgEl: img, dataURL: ev.target.result, width: img.width, height: img.height,
+      };
+      state.traits.push(trait);
+      refreshStudio();
+    };
+    img.onerror = ()=> alert(`Could not read image "${file.name}".`);
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+function renderTraitTable(){
+  const table = document.getElementById('traitTable');
+  const title = document.getElementById('traitMgrTitle');
+  if(!state.activeCategoryId){ table.innerHTML=''; title.textContent='TRAIT MANAGER — (select category)'; return; }
+  const cat = catById(state.activeCategoryId);
+  title.textContent = 'TRAIT MANAGER — ' + cat.name.toUpperCase();
+  const traits = traitsInCategory(cat.id);
+  const totalWeight = traits.filter(t=>t.enabled).reduce((s,t)=>s+t.weight,0);
+  table.innerHTML = '';
+  traits.forEach(t=>{
+    const line = document.createElement('div');
+    line.className = 'trait-line';
+    const target = totalWeight>0 ? (t.enabled ? (t.weight/totalWeight*100) : 0) : 0;
+    const dimBad = (t.width!==state.canvasSize || t.height!==state.canvasSize);
+    line.innerHTML = `
+      <img src="${t.dataURL}">
+      <span class="tname">${t.name}${dimBad?'<div class="warn">⚠ '+t.width+'×'+t.height+' ≠ '+state.canvasSize+'</div>':''}</span>
+      <input type="number" min="0" value="${t.weight}" title="rarity weight">
+      <span style="width:44px; font-family:var(--mono); font-size:10px;">${target.toFixed(1)}%</span>
+      <input type="checkbox" ${t.enabled?'checked':''} title="enabled">
+      <button data-act="dl" title="Download this trait as a standalone PNG">⬇</button>
+      <button data-act="del">✕</button>
+    `;
+    line.querySelector('input[type=number]').addEventListener('input', e=>{
+      t.weight = Math.max(0, parseFloat(e.target.value)||0);
+      renderTraitTable(); renderTraitSwatches();
+    });
+    line.querySelector('input[type=checkbox]').addEventListener('change', e=>{
+      t.enabled = e.target.checked;
+      renderTraitTable(); renderTraitSwatches();
+    });
+    line.querySelector('[data-act=del]').addEventListener('click', ()=>{
+      state.traits = state.traits.filter(x=>x.id!==t.id);
+      state.rules = state.rules.filter(r=>r.a!==t.id && r.b!==t.id);
+      if(state.selection[cat.id]===t.id) delete state.selection[cat.id];
+      refreshStudio();
+    });
+    line.querySelector('[data-act=dl]').addEventListener('click', ()=>{
+      const a = document.createElement('a');
+      a.href = t.dataURL;
+      a.download = `${t.name}.png`;
+      a.click();
+    });
+    table.appendChild(line);
+  });
+  renderDimWarnings();
+}
+function renderDimWarnings(){
+  const bad = state.traits.filter(t=>t.width!==state.canvasSize || t.height!==state.canvasSize);
+  const box = document.getElementById('dimWarnings');
+  if(bad.length===0){ box.innerHTML=''; return; }
+  box.innerHTML = `<small class="note warn">${bad.length} trait(s) don't match the canvas size and may render misaligned.</small>`;
+}
+
+/* ============================================================
+   PREVIEW / SELECTION
+============================================================ */
+function renderTraitSwatches(){
+  const wrap = document.getElementById('traitSwatches');
+  const label = document.getElementById('swatchCatLabel');
+  wrap.innerHTML = '';
+  if(!state.activeCategoryId){ label.textContent='SELECT A CATEGORY →'; return; }
+  const cat = catById(state.activeCategoryId);
+  label.textContent = cat.name.toUpperCase();
+  enabledTraitsInCategory(cat.id).forEach(t=>{
+    const sw = document.createElement('div');
+    sw.className = 'swatch' + (state.selection[cat.id]===t.id ? ' selected' : '');
+    sw.innerHTML = `<img src="${t.dataURL}"><span class="wlabel">${t.name}</span>`;
+    sw.addEventListener('click', ()=>{
+      state.selection[cat.id] = t.id;
+      renderTraitSwatches(); renderPreview(); renderAttrList();
+    });
+    wrap.appendChild(sw);
+  });
+}
+document.getElementById('btnClearSelection').addEventListener('click', ()=>{
+  if(state.activeCategoryId){ delete state.selection[state.activeCategoryId]; renderTraitSwatches(); renderPreview(); renderAttrList(); }
+});
+function renderPreview(){
+  const canvas = document.getElementById('preview');
+  canvas.width = state.canvasSize; canvas.height = state.canvasSize;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  state.categories.forEach(cat=>{
+    const traitId = state.selection[cat.id];
+    if(!traitId) return;
+    const t = traitById(traitId);
+    if(t && t.imgEl){
+      ctx.globalAlpha = cat.opacity ?? 1;
+      ctx.globalCompositeOperation = cat.blend || 'source-over';
+      ctx.drawImage(t.imgEl, 0, 0, canvas.width, canvas.height);
+    }
+  });
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+}
+function renderAttrList(){
+  const el = document.getElementById('attrList');
+  el.innerHTML = '';
+  state.categories.forEach(cat=>{
+    const traitId = state.selection[cat.id];
+    const t = traitId ? traitById(traitId) : null;
+    const row = document.createElement('div');
+    row.className = 'attr-row';
+    row.innerHTML = `<span class="k">${cat.name}</span><span>${t ? t.name : '—'}</span>`;
+    el.appendChild(row);
+  });
+}
+document.getElementById('btnRandomize').addEventListener('click', ()=>{
+  state.categories.forEach(cat=>{
+    const traits = enabledTraitsInCategory(cat.id);
+    if(traits.length===0){ delete state.selection[cat.id]; return; }
+  });
+  // try up to 100 times to satisfy rules
+  for(let attempt=0; attempt<100; attempt++){
+    const trial = {};
+    state.categories.forEach(cat=>{
+      const traits = enabledTraitsInCategory(cat.id);
+      if(traits.length>0) trial[cat.id] = weightedPick(traits, Math.random).id;
+    });
+    if(!violatesRules(trial)){ state.selection = trial; break; }
+  }
+  renderTraitSwatches(); renderPreview(); renderAttrList();
+});
+
+function refreshStudio(){
+  renderCategoryList();
+  renderCategorySettings();
+  renderTraitTable();
+  renderTraitSwatches();
+  renderPreview();
+  renderAttrList();
+  populateRuleSelects();
+}
+document.getElementById('canvasSize').addEventListener('change', e=>{
+  state.canvasSize = Math.max(64, parseInt(e.target.value)||1024);
+  renderPreview(); renderDimWarnings(); renderTraitTable();
+});
+
+/* ============================================================
+   RULES
+============================================================ */
+function populateRuleSelects(){
+  const a = document.getElementById('ruleTraitA');
+  const b = document.getElementById('ruleTraitB');
+  const opts = state.traits.map(t=>`<option value="${t.id}">${catById(t.categoryId).name} — ${t.name}</option>`).join('');
+  a.innerHTML = opts; b.innerHTML = opts;
+}
+document.getElementById('btnAddRule').addEventListener('click', ()=>{
+  const a = document.getElementById('ruleTraitA').value;
+  const b = document.getElementById('ruleTraitB').value;
+  if(!a || !b || a===b){ alert('Choose two different traits.'); return; }
+  if(state.rules.some(r=>(r.a===a&&r.b===b)||(r.a===b&&r.b===a))){ alert('Rule already exists.'); return; }
+  state.rules.push({a,b});
+  renderRulesView();
+});
+function renderRulesView(){
+  populateRuleSelects();
+  const list = document.getElementById('ruleList');
+  list.innerHTML = '';
+  state.rules.forEach((r,i)=>{
+    const ta = traitById(r.a), tb = traitById(r.b);
+    const row = document.createElement('div');
+    row.className = 'attr-row';
+    row.innerHTML = `<span>${ta?ta.name:'?'} ⇎ ${tb?tb.name:'?'}</span>`;
+    const btn = document.createElement('button');
+    btn.textContent = 'Remove';
+    btn.addEventListener('click', ()=>{ state.rules.splice(i,1); renderRulesView(); });
+    row.appendChild(btn);
+    list.appendChild(row);
+  });
+}
+
+/* ============================================================
+   GENERATION (BATCHED)
+============================================================ */
+document.getElementById('sizePreset').addEventListener('change', e=>{
+  document.getElementById('sizeCustom').style.display = e.target.value==='custom' ? 'block' : 'none';
+});
+function getRequestedSize(){
+  const preset = document.getElementById('sizePreset').value;
+  if(preset==='custom') return Math.max(1, parseInt(document.getElementById('sizeCustom').value)||0);
+  return parseInt(preset);
+}
+function generateOneCombo(maxAttempts=300){
+  for(let attempt=0; attempt<maxAttempts; attempt++){
+    const traitsMap = {};
+    for(const cat of state.categories){
+      const traits = enabledTraitsInCategory(cat.id);
+      if(traits.length===0) continue;
+      traitsMap[cat.id] = weightedPick(traits, state.rng).id;
+    }
+    if(violatesRules(traitsMap)){ state.stats.invalidRejected++; continue; }
+    const hash = hashCombo(traitsMap);
+    if(state.usedHashes.has(hash)){ state.stats.duplicatesRejected++; continue; }
+    state.usedHashes.add(hash);
+    return {traitsMap, hash};
+  }
+  return null;
+}
+function renderThumbCanvas(traitsMap, size=160){
+  const c = document.createElement('canvas');
+  c.width = size; c.height = size;
+  const ctx = c.getContext('2d');
+  state.categories.forEach(cat=>{
+    const tid = traitsMap[cat.id];
+    if(!tid) return;
+    const t = traitById(tid);
+    if(t && t.imgEl){
+      ctx.globalAlpha = cat.opacity ?? 1;
+      ctx.globalCompositeOperation = cat.blend || 'source-over';
+      ctx.drawImage(t.imgEl, 0, 0, size, size);
+    }
+  });
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  return c.toDataURL('image/png');
+}
+function updateGenUI(batchIdx, totalBatches, count, total, note){
+  document.getElementById('batchReadout').textContent = `${batchIdx} / ${totalBatches}`;
+  document.getElementById('countReadout').textContent = `${count} / ${total}`;
+  document.getElementById('progressBar').style.width = total>0 ? (count/total*100)+'%' : '0%';
+  document.getElementById('dashSize').textContent = total;
+  document.getElementById('dashUnique').textContent = state.generated.length;
+  document.getElementById('dashDup').textContent = state.stats.duplicatesRejected;
+  document.getElementById('dashInvalid').textContent = state.stats.invalidRejected;
+  if(note) document.getElementById('genStatusNote').textContent = note;
+}
+
+async function startGeneration(){
+  if(state.traits.length===0){ alert('Upload at least one trait first.'); return; }
+  const total = getRequestedSize();
+  if(total<=0){ alert('Enter a valid collection size.'); return; }
+  const batchSize = Math.max(1, parseInt(document.getElementById('batchSize').value)||10);
+  document.getElementById('batchSize').value = batchSize;
+
+  state.generated = [];
+  state.usedHashes = new Set();
+  state.stats = {duplicatesRejected:0, invalidRejected:0};
+  state.rng = makeRng(document.getElementById('seedInput').value);
+  state.gen = {running:true, paused:false, stopped:false};
+
+  document.getElementById('btnStartGen').disabled = true;
+  document.getElementById('btnPauseGen').disabled = false;
+  document.getElementById('btnStopGen').disabled = false;
+  document.getElementById('sizePreset').disabled = true;
+  document.getElementById('batchSize').disabled = true;
+  document.getElementById('seedInput').disabled = true;
+
+  const totalBatches = Math.ceil(total/batchSize);
+  updateGenUI(0, totalBatches, 0, total, 'Generating…');
+
+  for(let b=0; b<totalBatches; b++){
+    if(state.gen.stopped) break;
+    while(state.gen.paused){
+      updateGenUI(b, totalBatches, state.generated.length, total, 'Paused.');
+      await sleep(150);
+      if(state.gen.stopped) break;
+    }
+    if(state.gen.stopped) break;
+
+    const remaining = total - state.generated.length;
+    const thisBatch = Math.min(batchSize, remaining);
+    let failed = false;
+    for(let i=0; i<thisBatch; i++){
+      const result = generateOneCombo();
+      if(!result){ failed = true; break; }
+      const thumb = renderThumbCanvas(result.traitsMap, 160);
+      state.generated.push({ id: state.generated.length+1, traitsMap: result.traitsMap, hash: result.hash, thumb });
+    }
+    updateGenUI(b+1, totalBatches, state.generated.length, total,
+      `Batch ${b+1} / ${totalBatches} complete.`);
+    if(failed){
+      state.gen.stopped = true;
+      updateGenUI(b+1, totalBatches, state.generated.length, total,
+        `Stopped: could not find a valid unique combination after many attempts. Loosen rules/rarity or reduce the collection size.`);
+      break;
+    }
+    // yield control back to the browser so the UI never freezes
+    await sleep(0);
+  }
+
+  computeRarity();
+  state.gen.running = false;
+  document.getElementById('btnStartGen').disabled = false;
+  document.getElementById('btnPauseGen').disabled = true;
+  document.getElementById('btnStopGen').disabled = true;
+  document.getElementById('sizePreset').disabled = false;
+  document.getElementById('batchSize').disabled = false;
+  document.getElementById('seedInput').disabled = false;
+  if(!state.gen.stopped){
+    updateGenUI(totalBatches, totalBatches, state.generated.length, total, 'Done.');
+  }
+  renderRarityTables();
+}
+document.getElementById('btnStartGen').addEventListener('click', startGeneration);
+document.getElementById('btnPauseGen').addEventListener('click', ()=>{
+  state.gen.paused = !state.gen.paused;
+  document.getElementById('btnPauseGen').textContent = state.gen.paused ? 'Resume' : 'Pause';
+});
+document.getElementById('btnStopGen').addEventListener('click', ()=>{ state.gen.stopped = true; });
+
+/* ============================================================
+   RARITY
+============================================================ */
+function computeRarity(){
+  const freq = {};
+  state.generated.forEach(n=>{
+    Object.values(n.traitsMap).forEach(tid=>{ freq[tid] = (freq[tid]||0)+1; });
+  });
+  const total = state.generated.length || 1;
+  state.generated.forEach(n=>{
+    let score = 0;
+    Object.values(n.traitsMap).forEach(tid=>{
+      const f = freq[tid]/total;
+      score += f>0 ? 1/f : 0;
+    });
+    n.rarityScore = score;
+  });
+  const ranked = [...state.generated].sort((a,b)=>b.rarityScore-a.rarityScore);
+  ranked.forEach((n,i)=>{ n.rank = i+1; });
+  state.freq = freq; state.freqTotal = total;
+}
+function renderRarityTables(){
+  const box = document.getElementById('rarityTables');
+  box.innerHTML = '';
+  state.categories.forEach(cat=>{
+    const traits = traitsInCategory(cat.id);
+    if(traits.length===0) return;
+    const totalWeight = traits.filter(t=>t.enabled).reduce((s,t)=>s+t.weight,0);
+    const wrap = document.createElement('div');
+    wrap.style.marginBottom = '16px';
+    let rows = '';
+    traits.forEach(t=>{
+      const target = (t.enabled && totalWeight>0) ? (t.weight/totalWeight*100) : 0;
+      const actualCount = (state.freq && state.freq[t.id]) || 0;
+      const actual = state.generated.length>0 ? (actualCount/state.generated.length*100) : 0;
+      const expected = state.generated.length>0 ? target/100*state.generated.length : null;
+      const warnLow = expected!==null && expected<1 && t.enabled;
+      rows += `<tr>
+        <td>${t.name}${warnLow?' <span class="warn">⚠ may yield 0</span>':''}</td>
+        <td>${target.toFixed(2)}%</td>
+        <td>${actual.toFixed(2)}%</td>
+        <td>${actualCount} / ${state.generated.length}</td>
+        <td><div class="barbg"><div class="barfg" style="width:${Math.min(100,actual)}%"></div></div></td>
+      </tr>`;
+    });
+    wrap.innerHTML = `<p class="col-title">${cat.name.toUpperCase()}</p>
+      <table class="rarity">
+        <tr><th>Trait</th><th>Target</th><th>Actual</th><th>Occurrences</th><th></th></tr>
+        ${rows}
+      </table>`;
+    box.appendChild(wrap);
+  });
+}
+
+/* ============================================================
+   GALLERY
+============================================================ */
+document.getElementById('gallerySort').addEventListener('change', renderGallery);
+function renderGallery(){
+  const grid = document.getElementById('galleryGrid');
+  const countEl = document.getElementById('galleryCount');
+  countEl.textContent = `${state.generated.length} NFTs`;
+  let list = [...state.generated];
+  const sort = document.getElementById('gallerySort').value;
+  if(sort==='rarityAsc') list.sort((a,b)=>(a.rarityScore||0)-(b.rarityScore||0)).reverse();
+  else if(sort==='rarityDesc') list.sort((a,b)=>(a.rarityScore||0)-(b.rarityScore||0));
+  else if(sort==='rank') list.sort((a,b)=>(a.rank||9e9)-(b.rank||9e9));
+  else list.sort((a,b)=>a.id-b.id);
+
+  grid.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  list.slice(0,1000).forEach(n=>{
+    const card = document.createElement('div');
+    card.className = 'gcard';
+    card.innerHTML = `<img src="${n.thumb}">
+      <div class="ginfo"><span class="gid">#${String(n.id).padStart(4,'0')}</span><span class="grank">${n.rank?('rank '+n.rank):''}</span>
+      <div style="color:var(--muted); margin-top:2px;">score ${(n.rarityScore||0).toFixed(2)}</div></div>`;
+    frag.appendChild(card);
+  });
+  grid.appendChild(frag);
+  if(list.length>1000){
+    const note = document.createElement('div');
+    note.style.gridColumn = '1/-1';
+    note.innerHTML = `<small class="note">Showing first 1000 of ${list.length} for display performance. All ${list.length} are included on export.</small>`;
+    grid.appendChild(note);
+  }
+}
+
+/* ============================================================
+   EXPORT
+============================================================ */
+function buildMetadata(nft, numStr){
+  const attributes = state.categories.map(cat=>{
+    const tid = nft.traitsMap[cat.id];
+    const t = tid ? traitById(tid) : null;
+    return t ? {trait_type: cat.name, value: t.name} : null;
+  }).filter(Boolean);
+  const baseUri = document.getElementById('metaBaseUri').value;
+  return {
+    name: `${document.getElementById('metaName').value} #${numStr}`,
+    description: document.getElementById('metaDesc').value,
+    image: `${baseUri}${numStr}.png`,
+    external_url: document.getElementById('metaExternal').value || undefined,
+    attributes,
+    rarity: { score: +(nft.rarityScore||0).toFixed(2), rank: nft.rank || null },
+  };
+}
+function buildCollectionMetadata(){
+  return {
+    name: document.getElementById('metaName').value,
+    description: document.getElementById('metaDesc').value,
+    creator: document.getElementById('metaCreator').value,
+    size: state.generated.length,
+    seed: document.getElementById('seedInput').value,
+    canvasSize: state.canvasSize,
+    categories: state.categories.map(c=>c.name),
+    generatedAt: new Date().toISOString(),
+  };
+}
+function renderFullCanvas(traitsMap, size){
+  const c = document.createElement('canvas');
+  c.width = size; c.height = size;
+  const ctx = c.getContext('2d');
+  state.categories.forEach(cat=>{
+    const tid = traitsMap[cat.id];
+    if(!tid) return;
+    const t = traitById(tid);
+    if(t && t.imgEl){
+      ctx.globalAlpha = cat.opacity ?? 1;
+      ctx.globalCompositeOperation = cat.blend || 'source-over';
+      ctx.drawImage(t.imgEl, 0, 0, size, size);
+    }
+  });
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  return c;
+}
+document.getElementById('btnExportZip').addEventListener('click', async ()=>{
+  if(state.generated.length===0){ alert('Generate a collection first.'); return; }
+  const btn = document.getElementById('btnExportZip');
+  btn.disabled = true;
+  const bar = document.getElementById('exportBar');
+  const note = document.getElementById('exportNote');
+
+  if(typeof JSZip === 'undefined'){
+    note.textContent = 'Export failed: the ZIP library (JSZip) could not load from the CDN. Check your internet connection and reload the page, then try again.';
+    btn.disabled = false;
+    return;
+  }
+
+  try{
+    const zip = new JSZip();
+    const imagesFolder = zip.folder('images');
+    const metaFolder = zip.folder('metadata');
+    const total = state.generated.length;
+    const pad = String(total).length < 4 ? 4 : String(total).length;
+
+    for(let i=0; i<total; i++){
+      const nft = state.generated[i];
+      const canvas = renderFullCanvas(nft.traitsMap, state.canvasSize);
+      const blob = await new Promise(res=>canvas.toBlob(res, 'image/png'));
+      const num = String(nft.id).padStart(pad,'0');
+      imagesFolder.file(`${num}.png`, blob);
+      metaFolder.file(`${num}.json`, JSON.stringify(buildMetadata(nft, num), null, 2));
+      if(i % 20 === 0){
+        bar.style.width = (i/total*90)+'%';
+        note.textContent = `Rendering ${i+1} / ${total}…`;
+        await sleep(0);
+      }
+    }
+    zip.file('collection.json', JSON.stringify(buildCollectionMetadata(), null, 2));
+    note.textContent = 'Compressing…';
+    const content = await zip.generateAsync({type:'blob'}, meta=>{
+      bar.style.width = (90 + meta.percent*0.1)+'%';
+    });
+    bar.style.width = '100%';
+    note.textContent = 'Done — download starting.';
+    const url = URL.createObjectURL(content);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${document.getElementById('projectName').value || 'elephant-collection'}.zip`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }catch(err){
+    note.textContent = 'Export failed: ' + err.message;
+  }
+  btn.disabled = false;
+});
+
+/* ============================================================
+   QA
+============================================================ */
+function renderQA(){
+  const box = document.getElementById('qaReport');
+  const total = state.generated.length;
+  const missingLayers = state.generated.filter(n =>
+    Object.values(n.traitsMap).some(tid => !traitById(tid))
+  ).length;
+  const dimIssues = state.traits.filter(t=>t.width!==state.canvasSize || t.height!==state.canvasSize).length;
+  const lines = [
+    ['NFTs generated', total],
+    ['Unique combinations', total],
+    ['Duplicates rejected during generation', state.stats.duplicatesRejected],
+    ['Invalid combinations rejected', state.stats.invalidRejected],
+    ['Missing layer references', missingLayers],
+    ['Traits with mismatched canvas size', dimIssues],
+  ];
+  box.innerHTML = lines.map(([label,val])=>{
+    const bad = (label!=='NFTs generated' && label!=='Unique combinations' && val>0);
+    return `<div class="qa-line"><span>${label}</span><span class="${bad?'bad':'ok'}">${val}</span></div>`;
+  }).join('') + (total>0 && missingLayers===0 && dimIssues===0
+    ? `<div class="qa-line"><span>Status</span><span class="ok">READY FOR EXPORT</span></div>`
+    : `<div class="qa-line"><span>Status</span><span class="bad">${total===0?'NOTHING GENERATED YET':'REVIEW WARNINGS ABOVE'}</span></div>`);
+}
+
+/* ============================================================
+   PROJECT SAVE / LOAD
+============================================================ */
+document.getElementById('btnSaveProject').addEventListener('click', ()=>{
+  const project = {
+    projectName: document.getElementById('projectName').value,
+    canvasSize: state.canvasSize,
+    categories: state.categories,
+    traits: state.traits.map(t=>({
+      id:t.id, categoryId:t.categoryId, name:t.name, weight:t.weight, enabled:t.enabled,
+      dataURL:t.dataURL, width:t.width, height:t.height,
+    })),
+    rules: state.rules,
+    meta: {
+      name: document.getElementById('metaName').value,
+      description: document.getElementById('metaDesc').value,
+      baseUri: document.getElementById('metaBaseUri').value,
+      external: document.getElementById('metaExternal').value,
+      creator: document.getElementById('metaCreator').value,
+    },
+    seed: document.getElementById('seedInput').value,
+  };
+  const blob = new Blob([JSON.stringify(project)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `${project.projectName||'elephant-project'}.json`; a.click();
+  URL.revokeObjectURL(url);
+});
+document.getElementById('btnLoadProjectTrigger').addEventListener('click', ()=>document.getElementById('btnLoadProject').click());
+document.getElementById('btnLoadProject').addEventListener('change', e=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = async ev=>{
+    try{
+      const project = JSON.parse(ev.target.result);
+      document.getElementById('projectName').value = project.projectName || 'untitled';
+      state.canvasSize = project.canvasSize || 1024;
+      document.getElementById('canvasSize').value = state.canvasSize;
+      state.categories = (project.categories || []).map(c => ({
+        blend:'source-over', opacity:1, bypassDNA:false, ...c
+      }));
+      state.rules = project.rules || [];
+      state.selection = {};
+      state.generated = [];
+      state.traits = [];
+      for(const t of (project.traits||[])){
+        await new Promise(res=>{
+          const img = new Image();
+          img.onload = ()=>{
+            state.traits.push({...t, imgEl:img});
+            res();
+          };
+          img.src = t.dataURL;
+        });
+      }
+      if(project.meta){
+        document.getElementById('metaName').value = project.meta.name||'';
+        document.getElementById('metaDesc').value = project.meta.description||'';
+        document.getElementById('metaBaseUri').value = project.meta.baseUri||'';
+        document.getElementById('metaExternal').value = project.meta.external||'';
+        document.getElementById('metaCreator').value = project.meta.creator||'';
+      }
+      if(project.seed) document.getElementById('seedInput').value = project.seed;
+      state.activeCategoryId = state.categories[0]?.id || null;
+      refreshStudio();
+      alert('Project loaded.');
+    }catch(err){
+      alert('Could not load project file: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+});
+
+/* ============================================================
+   INIT
+============================================================ */
+state.activeCategoryId = state.categories[0].id;
+refreshStudio();
+</script>
+</body>
+</html>
